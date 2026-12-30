@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MusicHub 控制台</title>
+<style>
+  :root {
+    --bg: #0f1117; --card: #181b24; --card-2: #1f2330; --border: #2a2f40;
+    --text: #e8ecf4; --muted: #8b95a7; --accent: #6c63ff; --accent-hover: #7d75ff;
+    --ok: #22c55e; --warn: #f59e0b; --err: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 16px 44px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .title { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #6c63ff, #22c55e); display: grid; place-items: center; font-weight: 700; font-size: 16px; color: #fff; }
+  h1 { margin: 0; font-size: 20px; }
+  .sub { font-size: 12px; color: var(--muted); }
+  .links, .actions, .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn, a.btn { border: 1px solid var(--border); background: var(--card-2); color: var(--text); padding: 8px 13px; border-radius: 9px; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; transition: 0.15s; }
+  .btn:hover, a.btn:hover { border-color: var(--accent); background: #262b3b; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover { background: var(--accent-hover); }
+  .btn.ok { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.45); color: #86efac; }
+  .btn.warn { border-color: rgba(245,158,11,.45); color: #fcd34d; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+  .row-2 { display: grid; grid-template-columns: 1.25fr 1fr; gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 900px) { .row-2 { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 14px; color: var(--muted); font-weight: 600; }
+  .big { font-size: 22px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px rgba(34,197,94,.6); }
+  .dot.err { background: var(--err); box-shadow: 0 0 8px rgba(239,68,68,.5); }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .job-box { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #10131c; border: 1px solid var(--border); font-family: Consolas, monospace; font-size: 12px; white-space: pre-wrap; max-height: 210px; overflow: auto; color: #cbd5e1; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .badge { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: var(--card-2); color: var(--muted); border: 1px solid var(--border); }
+  .badge.ok { color: #86efac; border-color: rgba(34,197,94,.35); background: rgba(34,197,94,.1); }
+  .badge.warn { color: #fcd34d; border-color: rgba(245,158,11,.35); background: rgba(245,158,11,.1); }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  input[type="text"], input[type="password"], input[type="number"] { background: #10131c; border: 1px solid var(--border); color: var(--text); border-radius: 9px; padding: 7px 10px; font-size: 13px; outline: none; }
+  input:focus { border-color: var(--accent); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .cookie-form { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .cookie-form input { flex: 1; min-width: 160px; }
+  .table-scroll { max-height: 360px; overflow: auto; }
+  .tab { padding: 5px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; border: 1px solid var(--border); background: var(--card-2); color: var(--muted); }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  pre.log { margin: 0; background: #0b0d13; border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 12px; font-family: Consolas, monospace; max-height: 340px; overflow: auto; white-space: pre-wrap; color: #cbd5e1; }
+  .switch { position: relative; display: inline-block; width: 38px; height: 21px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; inset: 0; background: #33394c; border-radius: 99px; transition: 0.2s; }
+  .slider:before { content: ""; position: absolute; height: 15px; width: 15px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: 0.2s; }
+  .switch input:checked + .slider { background: var(--ok); }
+  .switch input:checked + .slider:before { transform: translateX(17px); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  .modal { background: var(--card); border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 780px; max-height: 86vh; display: flex; flex-direction: column; overflow: hidden; }
+  .modal.sm { max-width: 380px; text-align: center; }
+  .modal-h { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .modal-b { padding: 16px 18px; overflow: auto; }
+  .modal-f { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+  .qr-img { width: 210px; height: 210px; border-radius: 12px; background: #fff; padding: 8px; margin: 10px auto; display: block; }
+  .toast { position: fixed; right: 18px; bottom: 18px; padding: 10px 14px; background: #232838; border: 1px solid var(--accent); border-radius: 10px; font-size: 13px; color: var(--text); display: none; z-index: 99; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <div class="logo">M</div>
+      <div>
+        <h1>MusicHub 控制台</h1>
+        <div class="sub">内置调度：<span id="schedSummary">-</span> · 刷新：<span id="lastRefresh">-</span></div>
+      </div>
+    </div>
+    <div class="links">
+      <a class="btn primary" id="linkWebPlayer" href="http://127.0.0.1:9527/" target="_blank">Web 播放器</a>
+      <a class="btn" id="linkLxAdmin" href="http://127.0.0.1:9527/admin" target="_blank">LXServer 后台</a>
+      <button class="btn" onclick="openSettings()">连接与调度设置</button>
+      <button class="btn" onclick="refreshAll(true)">刷新</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>LXServer</h2>
+      <div class="big"><span class="dot" id="dotLx"></span><span id="txtLx">检测中</span></div>
+      <div class="meta" id="metaLx">-</div>
+    </div>
+    <div class="card">
+      <h2>网易云 API</h2>
+      <div class="big"><span class="dot" id="dotNcm"></span><span id="txtNcm">检测中</span></div>
+      <div class="meta" id="ncmAccount">账号检测中...</div>
+    </div>
+    <div class="card">
+      <h2>双向歌单 / 基线曲数</h2>
+      <div class="big"><span id="statEnabled">-</span><span class="sub"> / <span id="statTotal">-</span> 规则</span></div>
+      <div class="meta">基线共 <span id="statSongs">-</span> 首 · 下次自动：<span id="nextBiTime">-</span></div>
+    </div>
+    <div class="card">
+      <h2>跨源匹配缓存</h2>
+      <div class="big"><span id="statMap">-</span><span class="sub">已匹配</span></div>
+      <div class="meta">7 天未匹配跳过：<span id="statMiss">-</span> 首</div>
+    </div>
+  </div>
+
+  <div class="row-2">
+    <div class="card">
+      <h2>快捷操作</h2>
+      <div class="actions">
+        <button class="btn ok" onclick="openQrLogin()">扫码登录网易云</button>
+        <button class="btn primary" onclick="openWizard()">歌单绑定向导</button>
+        <button class="btn primary" id="btnDaily" onclick="runAction('/api/action/daily')">立即拉取日推</button>
+        <button class="btn primary" id="btnBi" onclick="runAction('/api/action/bi')">立即双向同步</button>
+        <button class="btn" id="btnDry" onclick="runAction('/api/action/bi-dry')">干跑预览</button>
+        <button class="btn warn" onclick="clearMiss()">清空未匹配缓存</button>
+      </div>
+      <div class="job-box" id="jobBox">就绪。点击上方按钮可执行同步、扫码登录或打开歌单绑定向导。</div>
+    </div>
+
+    <div class="card">
+      <h2>手动更新 MUSIC_U（备选）</h2>
+      <div class="meta">当前配置：<code id="cookieMask">-</code>（推荐直接点左侧「扫码登录网易云」）</div>
+      <div class="cookie-form">
+        <input type="password" id="cookieInput" placeholder="粘贴新的 MUSIC_U（自动清理前缀/分号）" />
+        <button class="btn primary" onclick="updateCookie()">验证保存</button>
+      </div>
+      <div id="winTaskWrap" style="margin-top:14px; display:none;">
+        <h2>Windows 计划任务</h2>
+        <table>
+          <thead><tr><th>任务</th><th>状态</th><th>上次运行</th><th>下次运行</th></tr></thead>
+          <tbody id="taskBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div class="toolbar">
+      <h2 style="margin:0;">已配置的双向同步规则（<span id="plCount">0</span>）</h2>
+      <input type="text" id="plSearch" placeholder="搜索歌单名或网易云 ID..." oninput="renderPlaylists()" />
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th style="width:60px;">启用</th><th>歌单名称</th><th>洛雪位置</th><th>网易云 ID</th><th>基线曲数</th></tr></thead>
+        <tbody id="plBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <div class="tabs">
+        <button class="tab active" onclick="switchLog('bi_sync', this)">bi_sync.log</button>
+        <button class="tab" onclick="switchLog('daily_sync', this)">daily_sync.log</button>
+        <button class="tab" onclick="switchLog('lxserver', this)">lxserver.log</button>
+        <button class="tab" onclick="switchLog('ncm_api', this)">ncm-api.log</button>
+        <button class="tab" onclick="switchLog('dashboard', this)">dashboard.log</button>
+      </div>
+      <button class="btn" onclick="loadLog()">刷新日志</button>
+    </div>
+    <pre class="log" id="logBox">加载日志中...</pre>
+  </div>
+</div>
+
+<div class="modal-bg" id="qrModal">
+  <div class="modal sm">
+    <div class="modal-h"><strong>网易云二维码扫码登录</strong><button class="btn" onclick="closeQrLogin()">关闭</button></div>
+    <div class="modal-b">
+      <img id="qrImg" class="qr-img" src="" alt="QR Code" style="display:none;" />
+      <div id="qrStatus" class="meta" style="font-size:13px;">正在生成二维码...</div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" onclick="openQrLogin()">刷新二维码</button>
+      <button class="btn primary" onclick="closeQrLogin()">完成</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="wizModal">
+  <div class="modal">
+    <div class="modal-h"><strong>歌单绑定向导（勾选即同步）</strong><button class="btn" onclick="closeModal('wizModal')">关闭</button></div>
+    <div class="modal-b">
+      <div class="toolbar">
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input type="text" id="wizSearch" placeholder="搜索歌单..." oninput="renderWizard()" />
+          <label class="meta" style="display:inline-flex; gap:4px; align-items:center; margin:0;">
+            <input type="checkbox" id="wizShowSub" onchange="renderWizard()" /> 显示收藏/共享
+          </label>
+          <label class="meta" style="display:inline-flex; gap:4px; align-items:center; margin:0;">
+            <input type="checkbox" id="wizClearSrc" checked /> 自动清除洛雪覆盖标记
+          </label>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn" onclick="wizSelectOwned(true)">全选自建</button>
+          <button class="btn" onclick="wizSelectOwned(false)">取消全选</button>
+        </div>
+      </div>
+      <div id="wizMsg" class="meta">正在拉取网易云与 LXServer 歌单...</div>
+      <div class="table-scroll" style="max-height:52vh;">
+        <table>
+          <thead><tr><th style="width:42px;">同步</th><th>网易云歌单</th><th>曲数</th><th>洛雪状态</th></tr></thead>
+          <tbody id="wizBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="modal-f">
+      <span class="meta" id="wizSelCount" style="margin-right:auto;">已选 0 个</span>
+      <button class="btn" onclick="closeModal('wizModal')">取消</button>
+      <button class="btn primary" onclick="saveWizard()">保存绑定</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="setModal">
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-h"><strong>连接与内置调度设置</strong><button class="btn" onclick="closeModal('setModal')">关闭</button></div>
+    <div class="modal-b">
+      <div class="form-grid">
+        <label>LXServer 地址<input type="text" id="cfgLxUrl" /></label>
+        <label>网易云 API 地址<input type="text" id="cfgNcmUrl" /></label>
+        <label>LXServer 同步用户名<input type="text" id="cfgLxUser" /></label>
+        <label>LXServer 用户密码（留空不改）<input type="password" id="cfgLxPwd" placeholder="不修改请留空" /></label>
+        <label>日推目标歌单名<input type="text" id="cfgDailyName" /></label>
+        <label>每日拉取时间 (HH:MM)<input type="text" id="cfgDailyTime" placeholder="07:00" /></label>
+        <label>双向同步间隔（分钟）<input type="number" id="cfgBiMin" min="5" max="1440" /></label>
+        <label style="flex-direction:row; align-items:center; gap:8px; padding-top:18px;">
+          <input type="checkbox" id="cfgSchedEn" /> 启用内置定时调度
+        </label>
+      </div>
+      <div class="meta">提示：LXServer 管理员密码与用户密码建议仅用英文与数字。</div>
+      <div id="lxTestMsg" class="meta" style="margin-top:8px;"></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn" onclick="testLxConn()">测试 LXServer 连接</button>
+      <button class="btn primary" onclick="saveSettings()">保存设置</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+let allPlaylists = [], wizItems = [], wizChecked = new Set();
+let currentLog = 'bi_sync', pollingJob = false, qrTimer = null, lastCfg = {};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const toast = (msg) => { const el = $('toast'); el.textContent = msg; el.style.display = 'block'; clearTimeout(window._tt); window._tt = setTimeout(() => el.style.display = 'none', 3600); };
+const apiGet = async (url) => (await fetch(url)).json();
+const apiPost = async (url, body = {}) => ({ data: await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Action': '1' }, body: JSON.stringify(body) })).json() });
+const closeModal = (id) => { $(id).style.display = 'none'; };
+const stateBadge = (st) => st === 'Running' ? '<span class="badge ok">运行中</span>' : st === 'Ready' ? '<span class="badge ok">就绪</span>' : st === 'Disabled' ? '<span class="badge warn">已暂停</span>' : `<span class="badge">${esc(st)}</span>`;
+
+function renderStatus(d) {
+  lastCfg = d.config_public || {};
+  $('lastRefresh').textContent = d.now;
+  $('schedSummary').textContent = (d.scheduler && d.scheduler.last_note) || '-';
+  $('nextBiTime').textContent = (d.scheduler && d.scheduler.next_bi_time) || '-';
+  $('dotLx').className = 'dot ' + (d.services.lxserver ? 'ok' : 'err');
+  $('txtLx').textContent = d.services.lxserver ? '在线' : '离线';
+  $('metaLx').textContent = `${lastCfg.lx_api_base || ''} · 用户 ${lastCfg.lx_username || '-'}`;
+  $('linkWebPlayer').href = (lastCfg.lx_api_base || 'http://127.0.0.1:9527') + '/';
+  $('linkLxAdmin').href = (lastCfg.lx_api_base || 'http://127.0.0.1:9527') + '/admin';
+  $('dotNcm').className = 'dot ' + (d.services.ncm_api ? 'ok' : 'err');
+  $('txtNcm').textContent = d.services.ncm_api ? '在线' : '离线';
+  $('statEnabled').textContent = d.stats.rules_enabled;
+  $('statTotal').textContent = d.stats.rules_total;
+  $('statSongs').textContent = d.stats.base_songs;
+  $('statMap').textContent = d.stats.id_map;
+  $('statMiss').textContent = d.stats.miss_cache;
+  $('cookieMask').textContent = lastCfg.ncm_cookie_masked || '未配置';
+
+  if ((d.tasks || []).length) {
+    $('winTaskWrap').style.display = 'block';
+    $('taskBody').innerHTML = d.tasks.map(t => `<tr><td>${esc(t.name)}</td><td>${stateBadge(t.state)}</td><td class="meta">${esc(t.lastRun)}</td><td class="meta">${esc(t.nextRun)}</td></tr>`).join('');
+  } else {
+    $('winTaskWrap').style.display = 'none';
+  }
+
+  allPlaylists = d.playlists || [];
+  renderPlaylists();
+
+  const j = d.job || {};
+  ['btnDaily', 'btnBi', 'btnDry'].forEach(id => $(id).disabled = !!j.running);
+  if (j.name) {
+    const tag = j.running ? '[运行中]' : (j.ok ? '[完成]' : '[失败]');
+    $('jobBox').textContent = `${tag} ${j.name} (${j.started_at}${j.finished_at ? ' -> ' + j.finished_at : ''})\n${j.output || ''}`;
+  }
+  if (j.running && !pollingJob) pollJob();
+}
+
+function renderPlaylists() {
+  const q = ($('plSearch').value || '').trim().toLowerCase();
+  const rows = [];
+  allPlaylists.forEach((p, idx) => { if (!q || p.name.toLowerCase().includes(q) || p.ncm_pid.toLowerCase().includes(q)) rows.push({ p, idx }); });
+  $('plCount').textContent = rows.length;
+  $('plBody').innerHTML = rows.map(({ p, idx }) => `<tr><td><label class="switch"><input type="checkbox" data-idx="${idx}" ${p.enabled ? 'checked' : ''} onchange="onToggleRule(this)"><span class="slider"></span></label></td><td>${esc(p.name)}</td><td><span class="badge">${p.lx_target === 'loveList' ? '我的收藏' : '自建歌单'}</span></td><td class="meta">${esc(p.ncm_pid)}</td><td>${p.base_count}</td></tr>`).join('');
+}
+
+async function onToggleRule(el) {
+  const p = allPlaylists[Number(el.dataset.idx)];
+  if (!p) return;
+  const { data } = await apiPost('/api/playlist/toggle', { name: p.name, enabled: el.checked });
+  toast(data.ok ? `${p.name} 已${el.checked ? '启用' : '暂停'}` : `操作失败：${data.message}`);
+  refreshAll(false);
+}
+
+async function checkAccount() {
+  try {
+    const r = await apiGet('/api/ncm-check');
+    $('ncmAccount').innerHTML = r.ok ? `<span style="color:#86efac">✓ 已登录：${esc(r.nickname)}</span>` : `<span style="color:#fca5a5">✕ ${esc(r.message)}</span>`;
+  } catch { $('ncmAccount').textContent = '账号检测失败'; }
+}
+
+async function loadLog() {
+  const d = await apiGet(`/api/log?name=${encodeURIComponent(currentLog)}`);
+  $('logBox').textContent = d.content || '(空)';
+  $('logBox').scrollTop = $('logBox').scrollHeight;
+}
+
+function switchLog(name, btn) {
+  currentLog = name;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadLog();
+}
+
+async function refreshAll(withAcc = false) {
+  renderStatus(await apiGet('/api/status'));
+  loadLog();
+  if (withAcc) checkAccount();
+}
+
+function pollJob() {
+  pollingJob = true;
+  const timer = setInterval(async () => {
+    const d = await apiGet('/api/status');
+    renderStatus(d);
+    if (!d.job || !d.job.running) {
+      clearInterval(timer); pollingJob = false; loadLog();
+      toast(d.job && d.job.ok ? '任务执行完成！' : '任务结束（请查看输出）');
+    }
+  }, 1500);
+}
+
+async function runAction(url) { const { data } = await apiPost(url); toast(data.message || (data.ok ? '已启动' : '启动失败')); refreshAll(false); }
+async function clearMiss() { if (!confirm('确认清空 7 天未匹配缓存？')) return; const { data } = await apiPost('/api/action/clear-miss'); toast(data.message || '已清空'); refreshAll(false); }
+
+async function updateCookie() {
+  const raw = ($('cookieInput').value || '').trim();
+  if (!raw) return toast('请先粘贴新的 MUSIC_U');
+  const { data } = await apiPost('/api/config/cookie', { music_u: raw });
+  if (data.ok) { $('cookieInput').value = ''; toast(`✅ 已验证并更新：${data.nickname}`); refreshAll(true); }
+  else toast(`❌ ${data.message}`);
+}
+
+function closeQrLogin() { clearInterval(qrTimer); qrTimer = null; closeModal('qrModal'); }
+async function openQrLogin() {
+  clearInterval(qrTimer); qrTimer = null;
+  $('qrModal').style.display = 'flex';
+  $('qrImg').style.display = 'none';
+  $('qrStatus').textContent = '正在生成二维码...';
+  const { data } = await apiPost('/api/ncm/qr/start');
+  if (!data.ok) { $('qrStatus').textContent = '生成失败：' + (data.message || '请确认网易云 API 在线'); return; }
+  $('qrImg').src = data.qrimg; $('qrImg').style.display = 'block';
+  $('qrStatus').textContent = '请打开网易云音乐 App 扫码登录';
+  const key = data.key;
+  qrTimer = setInterval(async () => {
+    try {
+      const r = await apiGet(`/api/ncm/qr/check?key=${encodeURIComponent(key)}`);
+      if (r.code === 800) { $('qrStatus').textContent = '二维码已过期，请点击刷新'; clearInterval(qrTimer); qrTimer = null; }
+      else if (r.code === 801) { $('qrStatus').textContent = '等待扫码...'; }
+      else if (r.code === 802) { $('qrStatus').textContent = `已扫码（${r.nickname || ''}），请在手机确认`; }
+      else if (r.code === 803) {
+        clearInterval(qrTimer); qrTimer = null;
+        if (r.ok) { $('qrStatus').innerHTML = `<span style="color:#86efac">✅ 登录成功：${esc(r.nickname)}</span>`; toast(`✅ 扫码登录成功：${r.nickname}`); refreshAll(true); setTimeout(closeQrLogin, 1200); }
+        else { $('qrStatus').textContent = '保存失败：' + (r.message || ''); }
+      }
+    } catch {}
+  }, 2000);
+}
+
+async function openWizard() {
+  $('wizModal').style.display = 'flex';
+  $('wizMsg').textContent = '正在拉取网易云与 LXServer 歌单...';
+  $('wizBody').innerHTML = '';
+  const d = await apiGet('/api/wizard/playlists');
+  if (!d.ok) { $('wizMsg').textContent = '加载失败：' + (d.message || ''); return; }
+  wizItems = d.items || [];
+  wizChecked = new Set(wizItems.filter(it => it.rule_enabled).map(it => it.ncm_pid));
+  $('wizMsg').textContent = `共加载 ${wizItems.length} 个网易云歌单（默认隐藏收藏/共享）。`;
+  renderWizard();
+}
+
+function renderWizard() {
+  const q = ($('wizSearch').value || '').trim().toLowerCase();
+  const showSub = $('wizShowSub').checked;
+  const rows = wizItems.filter(it => (showSub || it.owned) && (!q || it.name.toLowerCase().includes(q) || it.ncm_pid.includes(q)));
+  $('wizBody').innerHTML = rows.map(it => {
+    const tag = it.is_liked ? ' <span class="badge ok">→ 我的收藏</span>' : (!it.owned ? ' <span class="badge warn">收藏/共享</span>' : '');
+    const lxSt = it.lx_exists ? `已有 (${it.lx_count}首)` + (it.has_source_flag ? ' <span class="badge warn">含覆盖标记</span>' : '') : '<span class="badge">将自动新建</span>';
+    return `<tr><td><input type="checkbox" data-pid="${esc(it.ncm_pid)}" ${wizChecked.has(it.ncm_pid) ? 'checked' : ''} onchange="onWizToggle(this)" /></td><td>${esc(it.name)}${tag}<div class="meta">${esc(it.ncm_pid)}</div></td><td>${it.ncm_count}</td><td>${lxSt}</td></tr>`;
+  }).join('');
+  $('wizSelCount').textContent = `已选 ${wizChecked.size} 个`;
+}
+
+function onWizToggle(el) { if (el.checked) wizChecked.add(el.dataset.pid); else wizChecked.delete(el.dataset.pid); $('wizSelCount').textContent = `已选 ${wizChecked.size} 个`; }
+function wizSelectOwned(val) { wizItems.forEach(it => { if (it.owned) { if (val) wizChecked.add(it.ncm_pid); else wizChecked.delete(it.ncm_pid); } }); renderWizard(); }
+
+async function saveWizard() {
+  const selected = wizItems.filter(it => wizChecked.has(it.ncm_pid)).map(it => ({ ncm_pid: it.ncm_pid, name: it.name, is_liked: it.is_liked, lx_target: it.lx_target, lx_name: it.lx_name }));
+  const { data } = await apiPost('/api/wizard/apply', { selected, clear_source: $('wizClearSrc').checked });
+  if (data.ok) { toast(data.message); closeModal('wizModal'); refreshAll(false); }
+  else toast('保存失败：' + (data.message || ''));
+}
+
+function openSettings() {
+  $('cfgLxUrl').value = lastCfg.lx_api_base || 'http://127.0.0.1:9527';
+  $('cfgNcmUrl').value = lastCfg.ncm_api_base || 'http://127.0.0.1:3000';
+  $('cfgLxUser').value = lastCfg.lx_username || 'me';
+  $('cfgLxPwd').value = '';
+  $('cfgDailyName').value = lastCfg.daily_playlist_name || '网易云·每日推荐';
+  $('cfgDailyTime').value = lastCfg.daily_time || '07:00';
+  $('cfgBiMin').value = lastCfg.bi_interval_minutes || 20;
+  $('cfgSchedEn').checked = lastCfg.scheduler_enabled !== false;
+  $('lxTestMsg').textContent = '';
+  $('setModal').style.display = 'flex';
+}
+
+async function testLxConn() {
+  $('lxTestMsg').textContent = '测试中...';
+  const { data } = await apiPost('/api/lx/test', { api_base: $('cfgLxUrl').value.trim(), username: $('cfgLxUser').value.trim(), password: $('cfgLxPwd').value });
+  $('lxTestMsg').innerHTML = data.ok ? `<span style="color:#86efac">✅ ${esc(data.message)}</span>` : `<span style="color:#fca5a5">✕ ${esc(data.message)}</span>`;
+}
+
+async function saveSettings() {
+  const { data } = await apiPost('/api/config/connections', {
+    lx_api_base: $('cfgLxUrl').value.trim(), ncm_api_base: $('cfgNcmUrl').value.trim(),
+    lx_username: $('cfgLxUser').value.trim(), lx_password: $('cfgLxPwd').value,
+    daily_playlist_name: $('cfgDailyName').value.trim(), daily_time: $('cfgDailyTime').value.trim(),
+    bi_interval_minutes: Number($('cfgBiMin').value) || 20, scheduler_enabled: $('cfgSchedEn').checked,
+  });
+  if (data.ok) { toast('✅ 设置已保存并即时生效'); closeModal('setModal'); refreshAll(true); }
+  else toast('❌ ' + (data.message || '保存失败'));
+}
+
+refreshAll(true);
+setInterval(() => { if (!pollingJob) refreshAll(false); }, 15000);
+</script>
+</body>
+</html>

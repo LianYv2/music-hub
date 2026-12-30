@@ -1,0 +1,45 @@
+services:
+  lxserver:
+    image: xcq0607/lxserver:latest
+    container_name: lxserver
+    restart: unless-stopped
+    ports:
+      - "9527:9527"
+    volumes:
+      - ./docker-data/lxserver/data:/server/data
+      - ./docker-data/lxserver/cache:/server/cache
+      - ./docker-data/lxserver/music:/server/music
+    environment:
+      NODE_ENV: production
+      # 管理员密码请仅使用英文和数字（避免后台请求头编码报错）
+      ADMIN_PASSWORD: "ChangeMeAdmin2026"
+      ENABLE_WEBPLAYER_AUTH: "true"
+
+  ncm-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.ncm
+    container_name: ncm-api
+    restart: unless-stopped
+    # 默认不对外暴露 3000 端口，仅供 sync-hub 内网调用
+
+  sync-hub:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sync-hub
+    restart: unless-stopped
+    depends_on:
+      - lxserver
+      - ncm-api
+    ports:
+      - "127.0.0.1:9528:9528"
+    volumes:
+      - ./config.yaml:/app/config.yaml
+      - ./sync_state.json:/app/sync_state.json
+      - ./scheduler_state.json:/app/scheduler_state.json
+      - ./logs:/app/logs
+    environment:
+      NCM_API_BASE: "http://ncm-api:3000"
+      LX_API_BASE: "http://lxserver:9527"
+      TZ: "Asia/Shanghai"

@@ -1,0 +1,24 @@
+# Private config, credentials and local state
+config.yaml
+config.yaml.*
+sync_state.json
+sync_state.json.*
+scheduler_state.json
+sync.lock
+
+# Logs and backups
+logs/
+data/
+*.log
+*.bak
+*.tmp
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Personal scripts / third-party sources (never commit)
+lx-relay-source.js
+exported-sources/

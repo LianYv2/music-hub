@@ -1,0 +1,22 @@
+ncm:
+  api_base: "http://127.0.0.1:3000"
+  # 推荐启动控制台后直接扫码登录自动写入；也可手动填入 MUSIC_U 值
+  music_u: ""
+
+lx:
+  api_base: "http://127.0.0.1:9527"
+  username: "me"
+  password: "your-lxserver-user-password"
+  daily_playlist_name: "网易云·每日推荐"
+
+scheduler:
+  enabled: true
+  daily_time: "07:00"
+  bi_interval_minutes: 20
+
+# 可选：自定义日志与备份目录（默认 ./logs）
+# paths:
+#   log_dir: "./logs"
+
+# 推荐启动控制台后使用「歌单绑定向导」勾选自动生成
+bi_sync: []
