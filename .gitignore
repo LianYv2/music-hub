@@ -22,3 +22,5 @@ venv/
 # Personal scripts / third-party sources (never commit)
 lx-relay-source.js
 exported-sources/
+sources_state.json
+source_scores.json

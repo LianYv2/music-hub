@@ -16,6 +16,7 @@
 - **多重安全保护**：首次初始化只做并集不删歌；写入前自动备份；空歌单或单次删除超过 max(3, 25%) 自动触发熔断中止。
 - **内置 Web 控制台（127.0.0.1:9528）**：支持 **网易云二维码扫码登录**、**歌单勾选绑定向导**、**内置定时调度器**、手动预览/同步、实时日志查看与连接测试。
 - **适配器结构**：平台逻辑（`platforms/`）与目标播放器逻辑（`targets/`）解耦，方便后续扩展其他音乐平台或播放器。
+- **音源局域网分发与智能无损排行（`/sources` + 9529）**：支持独立 .js 源统一管理、SHA256 去重、Token 只读分发，以及按个人听歌习惯与真实 `fLaC` 文件头校验的自动测速排序。
 
 ## 架构
 
@@ -80,17 +81,34 @@ Set-ScheduledTask -TaskName "YourTaskName" -Action $action -Settings $task.Setti
 
 > `start.bat` 仍保留前台窗口，方便首次安装依赖与查看报错；如需静默常驻，请使用上述计划任务方式或 Docker。
 
+## 可选：自定义音源分发与智能无损排行
+
+如需要在电脑 / 手机 / 平板之间分发个人自定义音源，并优化 LXServer 的自动切源顺序，可访问 **`http://127.0.0.1:9528/sources`**：
+
+- **本地管理（`127.0.0.1:9528/sources`）**：支持启用/禁用、排序、上传/删除、SHA256 哈希查重、Token 轮换、以及合并导出 `user_api.json`（兼容 `gz_` 压缩脚本）。
+- **局域网只读分发（`0.0.0.0:9529`）**：强制 `?token=` 鉴权、无任何写接口，自动将含中文/特殊字符的文件名映射为纯 ASCII 短直链（`/raw/sXX_hash8.js`），避免安卓端 URL 导入编码异常；若存在统一转发壳源（`relay_source_path`），会硬性置顶 `#1` 并强制排除在 LXServer 解析池之外防止死循环。
+- **三榜测速与每周自动体检（`source_ranker.py`）**：按 LXServer 歌单平台占比（红心歌单权重 ×3）加权抽样，对每个源进行单源隔离拨测（`enableAutoSwitchApiSource: false` + `excludeApiSources`），分别生成 **`flac` 无损榜**、**`flac24bit` Hi-Res 榜**、**`320k` 流畅榜**，并通过音频流前导字节校验真 `fLaC` 文件头与位深（防 MP3 假冒无损）；可一键同步重排 LXServer 与 9529 列表，也支持每周后台自动体检重排。
+
+~~~powershell
+# Windows 专用网络放行 9529 只读分发端口（管理员 PowerShell）
+New-NetFirewallRule -DisplayName "MusicHub Sources Dist (LAN)" -Direction Inbound -Protocol TCP -LocalPort 9529 -Profile Private -Action Allow
+
+# 手动命令行测速并应用无损榜（可选）
+python source_ranker.py --samples 8 --quality flac --apply
+~~~
 ## 常见避坑
 
 - **密码含中文报错**：LXServer 管理后台会将管理员密码写入请求头，含中文会触发 `non ISO-8859-1` 错误，请务必使用纯英文与数字。
 - **自动更新覆盖歌单**：LXServer 自带的 `network_list_autocheck` 会用远程歌单覆盖本地列表，接管双向同步的歌单需清空 source / sourceListId（歌单向导已提供自动清除选项）。
 - **跨源曲目安全保留**：网易云无正版版权或未通过严格校验的歌曲会保留在 LXServer 四端中，不会被删除。
+- **手机端转发源与数量上限**：安卓端 `lx-music-mobile` 自定义源 `request()` 需传原始对象 `body: bodyObj`（传 `JSON.stringify` 会导致二次序列化报 400）；且官方手机版自定义源上限为 20 个，分发前需在 `/sources` 禁用多余条目。
+- **重启 Dashboard 进程**：通过 `run_hidden.vbs` 启动的计划任务，`Stop-ScheduledTask` 不会结束后台 `python.exe` 子进程；修改后端代码后需先结束占用 9528 端口的 `python.exe` PID 再 `Start-ScheduledTask`。
 
 ## 隐私、安全与免责声明
 
 - 本项目**仅用于个人歌单元数据备份与同步学习**，不存储、不分发、不提供任何音频文件及第三方音源脚本。
 - 请遵守相关音乐平台的服务条款，自行承担使用非官方接口可能带来的账号风控或限制风险。
-- **切勿**将 config.yaml、sync_state.json、scheduler_state.json、logs/ 或任何个人 Cookie/密码提交到公开仓库（已内置 .gitignore）。
+- **切勿**将 config.yaml、sync_state.json、scheduler_state.json、sources_state.json、source_scores.json、logs/ 或任何个人 Cookie、密码、.js 音源脚本提交到公开仓库（已内置 .gitignore）。
 
 ## 鸣谢与协议
 

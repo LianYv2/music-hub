@@ -19,4 +19,13 @@ scheduler:
 #   log_dir: "./logs"
 
 # 推荐启动控制台后使用「歌单绑定向导」勾选自动生成
+# 可选：自定义音源管理、局域网只读分发（9529）与智能评分排序
+sources:
+  enabled: true
+  relay_source_path: "../lx-relay-source.js"
+  sources_dir: "../exported-sources"
+  dist_host: "0.0.0.0"
+  dist_port: 9529
+  # 若自动识别的局域网 IP 指向虚拟网卡，可手动指定：
+  # public_base_url: "http://192.168.1.100:9529"
 bi_sync: []

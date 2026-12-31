@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>音源分发与智能排行 - MusicHub</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background: #0f172a; color: #e2e8f0; }
+  .wrap { max-width: 1060px; margin: 0 auto; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  .sub { font-size: 13px; color: #94a3b8; margin-top: 4px; }
+  .panel { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .url-box { flex: 1; min-width: 240px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; font-family: ui-monospace,Consolas,monospace; font-size: 13px; color: #7dd3fc; word-break: break-all; }
+  .stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: #cbd5e1; margin-top: 10px; }
+  .btn { padding: 7px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e2e8f0; font-size: 13px; cursor: pointer; text-decoration: none; }
+  .btn:hover { border-color: #94a3b8; }
+  .btn.primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
+  .btn.ok { background: #047857; border-color: #10b981; color: #fff; font-weight: 600; }
+  .btn.warn { background: #b45309; border-color: #d97706; color: #fff; }
+  .btn.danger { background: #991b1b; border-color: #dc2626; color: #fff; }
+  .btn.tab.active { background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: 600; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  select, input[type="number"] { background: #0f172a; border: 1px solid #475569; color: #e2e8f0; border-radius: 6px; padding: 5px 8px; font-size: 13px; }
+  .progress-wrap { background: #0f172a; border: 1px solid #334155; border-radius: 999px; height: 12px; overflow: hidden; margin-top: 10px; }
+  .progress-bar { height: 100%; background: linear-gradient(90deg,#0284c7,#38bdf8); width: 0%; transition: width .3s; }
+  .table-wrap { overflow-x: auto; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid #334155; text-align: left; white-space: nowrap; }
+  th { color: #94a3b8; font-weight: 600; background: #162032; }
+  td.wrap-col { white-space: normal; word-break: break-word; min-width: 140px; }
+  .score-hi { color: #34d399; font-weight: 700; }
+  .score-mid { color: #fbbf24; font-weight: 700; }
+  .score-lo { color: #f87171; }
+  .auto-bar { margin-top: 12px; padding-top: 12px; border-top: 1px solid #334155; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #cbd5e1; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid #334155; flex-wrap: wrap; }
+  .item:last-child { border-bottom: 0; }
+  .item.relay { background: rgba(14,165,233,.09); }
+  .item.disabled { opacity: .55; }
+  .info { flex: 1; min-width: 240px; }
+  .name { font-weight: 600; font-size: 15px; }
+  .meta { font-size: 12px; color: #94a3b8; margin-top: 3px; word-break: break-all; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 6px; border-radius: 999px; margin-left: 6px; background: #334155; color: #e2e8f0; vertical-align: middle; }
+  .badge.ok { background: #065f46; color: #a7f3d0; }
+  .badge.relay { background: #0284c7; color: #fff; }
+  .badge.upd { background: #d97706; color: #fff; }
+  .badge.dup { background: #b91c1c; color: #fff; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: #10b981; color: #052e16; padding: 8px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; display: none; z-index: 99; }
+  .toast.err { background: #ef4444; color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>音源分发与智能排行</h1>
+      <div class="sub">仅限本机 127.0.0.1 访问 · 局域网 9529 端口为纯只读 Token 鉴权分发</div>
+    </div>
+    <div class="row">
+      <a class="btn" href="/">← 返回总控制台</a>
+      <button class="btn" onclick="loadAll()">刷新</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <div id="distUrl" class="url-box">加载中...</div>
+      <button class="btn primary" onclick="copyText(state.dist_page_url)">复制手机打开链接</button>
+      <a id="openDist" class="btn" href="#" target="_blank">打开预览</a>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn warn" onclick="rotateToken()">轮换 Token</button>
+      <button class="btn" onclick="markSynced()">标记全部已同步</button>
+      <label class="btn" style="display:inline-flex;align-items:center">
+        上传新 .js 源
+        <input id="fileInput" type="file" accept=".js" style="display:none" onchange="uploadFile(this)">
+      </label>
+      <a id="bundleLink" class="btn" href="#" download="user_api.json">导出合并 user_api.json</a>
+    </div>
+    <div id="stats" class="stats"></div>
+  </div>
+
+  <div class="panel">
+    <h2>智能测速与无损排行</h2>
+    <div class="row">
+      <button class="btn tab" id="tab-flac" onclick="selectQuality('flac')">flac 无损榜</button>
+      <button class="btn tab" id="tab-flac24bit" onclick="selectQuality('flac24bit')">flac24bit Hi-Res榜</button>
+      <button class="btn tab" id="tab-320k" onclick="selectQuality('320k')">320k 流畅榜</button>
+      <span style="flex:1"></span>
+      <label class="sub" style="margin:0">抽样曲目
+        <select id="sampleSelect">
+          <option value="4">4 首（快速）</option>
+          <option value="8" selected>8 首（推荐）</option>
+          <option value="12">12 首（较准）</option>
+          <option value="16">16 首（精细）</option>
+        </select>
+      </label>
+      <button class="btn primary" id="btnStartRank" onclick="startRank()">开始测速当前榜</button>
+      <button class="btn ok" id="btnApplyRank" onclick="applyRank()">应用当前榜排序</button>
+    </div>
+
+    <div id="rankProgress" style="display:none">
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      <div class="sub" id="progressText">准备中...</div>
+    </div>
+
+    <div id="rankMeta" class="stats"></div>
+    <div class="table-wrap" id="rankTable"></div>
+
+    <div class="auto-bar">
+      <label><input type="checkbox" id="autoEnabled"> 每周自动体检重排</label>
+      <label>间隔 <input type="number" id="autoDays" min="1" max="90" value="7" style="width:58px"> 天</label>
+      <label>榜单
+        <select id="autoQuality">
+          <option value="flac">flac 无损榜</option>
+          <option value="flac24bit">flac24bit Hi-Res榜</option>
+          <option value="320k">320k 流畅榜</option>
+        </select>
+      </label>
+      <label>抽样 <input type="number" id="autoSamples" min="3" max="30" value="8" style="width:58px"> 首</label>
+      <label><input type="checkbox" id="autoApply" checked> 测完自动应用</label>
+      <button class="btn" onclick="saveAutoConfig()">保存自动设置</button>
+      <span class="sub" id="autoTimes" style="margin:0"></span>
+    </div>
+  </div>
+
+  <div class="panel" style="padding:4px 0" id="list"></div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+let state = null;
+let rankData = null;
+let currentQuality = 'flac';
+let pollTimer = null;
+let autoFormInited = false;
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function toast(msg, err = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (err ? ' err' : '');
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { el.style.display = 'none'; }, 2000);
+}
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('已复制');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('已复制');
+  }
+}
+async function apiPost(path, body = {}) {
+  const r = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Hub-Action': '1' },
+    body: JSON.stringify(body),
+  });
+  const d = await r.json();
+  if (!r.ok || d.ok === false) throw new Error(d.message || '操作失败');
+  return d;
+}
+async function loadSources() {
+  const r = await fetch('/api/sources');
+  state = await r.json();
+  document.getElementById('distUrl').textContent = state.dist_page_url;
+  document.getElementById('openDist').href = state.dist_page_url;
+  document.getElementById('bundleLink').href = state.bundle_url;
+  document.getElementById('stats').innerHTML = `
+    <span>分发服务：<span class="badge ${state.dist_running ? 'ok' : 'dup'}">${state.dist_running ? '运行中 :' + state.dist_port : '未运行'}</span></span>
+    <span>总数：<b>${state.total_count}</b></span>
+    <span>启用：<b>${state.enabled_count}</b></span>
+    <span>有更新：<b>${state.updated_count}</b></span>
+    <span>同哈希重复：<b>${state.duplicate_count}</b></span>
+    <span>上次更新：${esc(state.updated_at || '-')}</span>
+  `;
+  const standalone = state.items.filter(x => !x.is_relay);
+  const rows = state.items.map((it, idx) => {
+    const sIdx = standalone.findIndex(x => x.filename === it.filename);
+    const badges = [];
+    if (it.is_relay) badges.push('<span class="badge relay">置顶 · 防死循环锁定</span>');
+    if (it.meta.version) badges.push(`<span class="badge">${esc(it.meta.version)}</span>`);
+    if (it.is_updated) badges.push('<span class="badge upd">已更新</span>');
+    if (it.duplicate_of && it.duplicate_of.length) badges.push(`<span class="badge dup">重复: ${esc(it.duplicate_of.join(', '))}</span>`);
+    const controls = it.is_relay
+      ? `<button class="btn primary" onclick="copyText('${esc(it.raw_url)}')">复制直链</button>`
+      : `
+        <button class="btn primary" onclick="copyText('${esc(it.raw_url)}')">复制直链</button>
+        <button class="btn" ${sIdx <= 0 ? 'disabled' : ''} onclick="move(${sIdx}, -1)">↑</button>
+        <button class="btn" ${sIdx >= standalone.length - 1 ? 'disabled' : ''} onclick="move(${sIdx}, 1)">↓</button>
+        <button class="btn" onclick="toggle('${esc(it.filename)}', ${!it.enabled})">${it.enabled ? '禁用' : '启用'}</button>
+        <button class="btn danger" onclick="del('${esc(it.filename)}')">删除</button>
+      `;
+    return `
+      <div class="item ${it.is_relay ? 'relay' : ''} ${it.enabled ? '' : 'disabled'}">
+        <div class="info">
+          <div class="name">#${idx + 1} ${esc(it.meta.name)}${badges.join('')}</div>
+          <div class="meta">文件：${esc(it.filename)} · 哈希：${esc(it.short_hash)} · 大小：${it.size} B · 更新：${esc(it.mtime)}</div>
+        </div>
+        <div class="actions">${controls}</div>
+      </div>`;
+  }).join('');
+  document.getElementById('list').innerHTML = rows || '<div class="item">未扫描到任何音源脚本</div>';
+}
+function selectQuality(q) {
+  currentQuality = q;
+  renderRank();
+}
+function renderRank() {
+  if (!rankData) return;
+  for (const q of ['flac', 'flac24bit', '320k']) {
+    const el = document.getElementById('tab-' + q);
+    if (el) el.className = 'btn tab' + (q === currentQuality ? ' active' : '');
+  }
+  const st = rankData.status || {};
+  const running = !!st.running;
+  document.getElementById('btnStartRank').disabled = running;
+  document.getElementById('rankProgress').style.display = running ? 'block' : 'none';
+  if (running) {
+    const pct = st.total > 0 ? Math.min(100, Math.round(st.progress * 100 / st.total)) : 5;
+    document.getElementById('progressBar').style.width = pct + '%';
+    document.getElementById('progressText').textContent = `${st.current || '测速中...'} (${st.progress}/${st.total || '?'})`;
+  }
+  if (!autoFormInited && rankData.auto_config) {
+    const ac = rankData.auto_config;
+    document.getElementById('autoEnabled').checked = !!ac.enabled;
+    document.getElementById('autoDays').value = ac.interval_days || 7;
+    document.getElementById('autoQuality').value = ac.quality || 'flac';
+    document.getElementById('autoSamples').value = ac.samples || 8;
+    document.getElementById('autoApply').checked = ac.auto_apply !== false;
+    autoFormInited = true;
+  }
+  const tParts = [];
+  if (rankData.last_auto_run_at) tParts.push('上次基线：' + rankData.last_auto_run_at);
+  if (rankData.next_auto_run_at) tParts.push('下次运行：' + rankData.next_auto_run_at);
+  else tParts.push('自动体检已关闭');
+  document.getElementById('autoTimes').textContent = tParts.join(' · ');
+
+  const rep = (rankData.reports || {})[currentQuality];
+  document.getElementById('btnApplyRank').disabled = running || !rep || !(rep.results && rep.results.length);
+  if (!rep || !rep.results || !rep.results.length) {
+    document.getElementById('rankMeta').innerHTML = `<span class="sub" style="margin:0">暂无 <b>${esc(currentQuality)}</b> 榜记录，点击右上角「开始测速当前榜」即可生成。</span>` +
+      (st.last_error ? `<span class="badge dup">上次报错：${esc(st.last_error)}</span>` : '');
+    document.getElementById('rankTable').innerHTML = '';
+    return;
+  }
+  const hw = Object.entries(rep.habit_weights || {}).map(([k, v]) => `${k} ${(v * 100).toFixed(1)}%`).join(' / ');
+  const sp = Object.entries(rep.sample_platforms || {}).map(([k, v]) => `${k}:${v}`).join(' ');
+  const formula = (currentQuality === 'flac' || currentQuality === 'flac24bit')
+    ? '可靠性35% + 真无损30% + 习惯20% + 速度15%'
+    : '可靠性45% + 习惯25% + 速度20% + 音质10%';
+  document.getElementById('rankMeta').innerHTML = `
+    <span>生成时间：<b>${esc(rep.generated_at)}</b></span>
+    <span>抽样：<b>${rep.sample_count}</b> 首 (${esc(sp)})</span>
+    <span>听歌习惯：${esc(hw || '-')}</span>
+    <span>公式：${formula}</span>
+    ${rep.exclude_mismatch_detected ? '<span class="badge dup">警告：检测到 excludeApiSources 未精确匹配</span>' : ''}
+  `;
+  const isLL = (currentQuality === 'flac' || currentQuality === 'flac24bit');
+  const head = isLL
+    ? '<th>#</th><th>音源</th><th>总分</th><th>可播</th><th>真无损</th><th>假无损</th><th>均大小</th><th>习惯</th><th>中位延迟</th><th>原因</th>'
+    : '<th>#</th><th>音源</th><th>总分</th><th>可播</th><th>音质达标</th><th>习惯</th><th>中位延迟</th><th>原因</th>';
+  const body = rep.results.map(r => {
+    const scCls = r.score >= 80 ? 'score-hi' : (r.score >= 40 ? 'score-mid' : 'score-lo');
+    const rsn = Object.entries(r.top_reasons || {}).map(([k, v]) => `${k}:${v}`).join(', ') || '-';
+    const llCols = isLL
+      ? `<td>${r.real_lossless_count}/${r.ok_count}${currentQuality === 'flac24bit' ? ` (24b:${r.hires_count || 0})` : ''}</td><td>${r.fake_flac_count || 0}</td><td>${r.avg_mb ? r.avg_mb + ' MB' : '-'}</td>`
+      : `<td>${r.quality_hit_pct}%</td>`;
+    return `<tr>
+      <td>${r.rank}</td>
+      <td class="wrap-col"><b>${esc(r.name)}</b></td>
+      <td class="${scCls}">${r.score.toFixed(1)}</td>
+      <td>${r.ok_count}/${r.tested_count}</td>
+      ${llCols}
+      <td>${r.habit_pct}%</td>
+      <td>${r.median_ms ? r.median_ms + ' ms' : '-'}</td>
+      <td class="wrap-col" style="color:#94a3b8">${esc(rsn)}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('rankTable').innerHTML = `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+async function loadRank() {
+  const r = await fetch('/api/sources/rank');
+  rankData = await r.json();
+  renderRank();
+  const running = !!(rankData.status && rankData.status.running);
+  if (running && !pollTimer) {
+    pollTimer = setInterval(async () => {
+      await loadRank();
+      if (!(rankData.status && rankData.status.running)) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        if (rankData.status && rankData.status.last_error) toast('测速失败：' + rankData.status.last_error, true);
+        else toast(rankData.status.message || '测速完成');
+      }
+    }, 1500);
+  }
+}
+async function loadAll() {
+  await Promise.all([loadSources(), loadRank()]);
+}
+async function startRank() {
+  const samples = parseInt(document.getElementById('sampleSelect').value, 10) || 8;
+  try {
+    const d = await apiPost('/api/sources/rank/start', { quality: currentQuality, samples, verify_audio: true });
+    toast(d.message || '已开始测速');
+    loadRank();
+  } catch (e) { toast(e.message, true); }
+}
+async function applyRank() {
+  if (!confirm(`确定将【${currentQuality} 榜】的排序同时应用到 lxserver（影响 #1 转发源）和 9529 分发列表？`)) return;
+  try {
+    const d = await apiPost('/api/sources/rank/apply', { quality: currentQuality });
+    toast(`已应用：lxserver ${d.lxserver_reordered} 个，本地匹配 ${d.local_matched}/${d.local_total}`);
+    loadSources();
+  } catch (e) { toast(e.message, true); }
+}
+async function saveAutoConfig() {
+  try {
+    rankData = await apiPost('/api/sources/rank/auto-config', {
+      enabled: document.getElementById('autoEnabled').checked,
+      interval_days: parseInt(document.getElementById('autoDays').value, 10) || 7,
+      quality: document.getElementById('autoQuality').value,
+      samples: parseInt(document.getElementById('autoSamples').value, 10) || 8,
+      verify_audio: true,
+      auto_apply: document.getElementById('autoApply').checked,
+    });
+    renderRank();
+    toast('自动体检设置已保存');
+  } catch (e) { toast(e.message, true); }
+}
+async function toggle(filename, enabled) {
+  try { await apiPost('/api/sources/toggle', { filename, enabled }); toast(enabled ? '已启用' : '已禁用'); loadSources(); }
+  catch (e) { toast(e.message, true); }
+}
+async function move(idx, delta) {
+  const names = state.items.filter(x => !x.is_relay).map(x => x.filename);
+  const target = idx + delta;
+  if (target < 0 || target >= names.length) return;
+  [names[idx], names[target]] = [names[target], names[idx]];
+  try { await apiPost('/api/sources/reorder', { filenames: names }); toast('顺序已保存'); loadSources(); }
+  catch (e) { toast(e.message, true); }
+}
+async function del(filename) {
+  if (!confirm(`确定删除音源文件 ${filename} ？`)) return;
+  try { await apiPost('/api/sources/delete', { filename }); toast('已删除'); loadSources(); }
+  catch (e) { toast(e.message, true); }
+}
+async function rotateToken() {
+  if (!confirm('轮换后，旧的 9529 分享链接会立即失效，需要重新复制。确定继续？')) return;
+  try { await apiPost('/api/sources/rotate-token'); toast('Token 已轮换'); loadSources(); }
+  catch (e) { toast(e.message, true); }
+}
+async function markSynced() {
+  try { await apiPost('/api/sources/mark-synced'); toast('已标记全部为已同步'); loadSources(); }
+  catch (e) { toast(e.message, true); }
+}
+async function uploadFile(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    const content = await file.text();
+    await apiPost('/api/sources/upload', { filename: file.name, content });
+    toast('已上传：' + file.name);
+    loadSources();
+  } catch (e) { toast(e.message, true); }
+}
+loadAll();
+</script>
+</body>
+</html>

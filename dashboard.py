@@ -486,6 +486,20 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(raw)
             return
+        if u.path == "/sources":
+            if not SOURCES_HTML.exists():
+                return self._send_json({"ok": False, "message": f"缺少前端文件：{SOURCES_HTML}"}, 500)
+            raw = SOURCES_HTML.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+        if u.path == "/api/sources/rank":
+            return self._send_json(_source_ranker.get_rank_overview())
+        if u.path == "/api/sources":
+            return self._send_json(_sources_sync.get_sources_overview())
         if u.path == "/api/status":
             return self._send_json(build_status())
         if u.path == "/api/ncm-check":
@@ -524,6 +538,67 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("X-Hub-Action") != "1":
             return self._send_json({"ok": False, "message": "Forbidden"}, 403)
         u = urlparse(self.path)
+        if u.path == "/api/sources/toggle":
+            try:
+                body = self._read_json()
+                fn = str(body.get("filename") or "")
+                return self._send_json({"ok": True, **_sources_sync.set_source_enabled(fn, bool(body.get("enabled", True)))})
+            except Exception as e:
+                return self._send_json({"ok": False, "message": str(e)}, 400)
+        if u.path == "/api/sources/reorder":
+            try:
+                body = self._read_json()
+                return self._send_json({"ok": True, **_sources_sync.reorder_sources(list(body.get("filenames") or []))})
+            except Exception as e:
+                return self._send_json({"ok": False, "message": str(e)}, 400)
+        if u.path == "/api/sources/rotate-token":
+            return self._send_json({"ok": True, **_sources_sync.rotate_token()})
+        if u.path == "/api/sources/mark-synced":
+            return self._send_json({"ok": True, **_sources_sync.mark_all_synced()})
+        if u.path == "/api/sources/upload":
+            try:
+                body = self._read_json()
+                fn = str(body.get("filename") or "")
+                content = str(body.get("content") or "").encode("utf-8")
+                return self._send_json({"ok": True, **_sources_sync.save_uploaded_source(fn, content)})
+            except Exception as e:
+                return self._send_json({"ok": False, "message": str(e)}, 400)
+        if u.path == "/api/sources/rank/start":
+            body = self._read_json()
+            ok, msg = _source_ranker.start_benchmark_bg(
+                sample_size=int(body.get("samples") or 8),
+                quality=str(body.get("quality") or "flac"),
+                verify_audio=bool(body.get("verify_audio", True)),
+                auto_apply=bool(body.get("auto_apply", False)),
+            )
+            return self._send_json({"ok": ok, "message": msg})
+        if u.path == "/api/sources/rank/apply":
+            try:
+                body = self._read_json()
+                q = str(body.get("quality") or "") or None
+                return self._send_json(_source_ranker.apply_ranking(quality=q))
+            except Exception as e:
+                return self._send_json({"ok": False, "message": str(e)}, 400)
+        if u.path == "/api/sources/rank/auto-config":
+            try:
+                body = self._read_json()
+                res = _source_ranker.update_auto_config(
+                    enabled=bool(body.get("enabled", True)),
+                    interval_days=int(body.get("interval_days") or 7),
+                    quality=str(body.get("quality") or "flac"),
+                    samples=int(body.get("samples") or 8),
+                    verify_audio=bool(body.get("verify_audio", True)),
+                    auto_apply=bool(body.get("auto_apply", True)),
+                )
+                return self._send_json({"ok": True, **res})
+            except Exception as e:
+                return self._send_json({"ok": False, "message": str(e)}, 400)
+        if u.path == "/api/sources/delete":
+            try:
+                body = self._read_json()
+                return self._send_json({"ok": True, **_sources_sync.delete_source(str(body.get("filename") or ""))})
+            except Exception as e:
+                return self._send_json({"ok": False, "message": str(e)}, 400)
         if u.path == "/api/action/daily":
             ok, msg = start_python_job_bg("拉取每日推荐", [str(BASE_DIR / "daily_sync.py")], "daily_sync")
             return self._send_json({"ok": ok, "message": msg})
@@ -610,10 +685,19 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_json({"ok": False, "message": "Not found"}, 404)
 
 
+import sources_sync as _sources_sync
+import source_ranker as _source_ranker
+SOURCES_HTML = BASE_DIR / "web" / "sources.html"
+
+
 def main():
     load_cfg(create_if_missing=True)
     load_sched_state()
     threading.Thread(target=scheduler_loop, daemon=True).start()
+    _d_ok, _d_msg = _sources_sync.start_dist_server_bg()
+    _r_ok, _r_msg = _source_ranker.start_auto_rank_scheduler_bg()
+    print(f"Source Ranker: {_r_msg}")
+    print(f"Sources Dist: {_d_msg}")
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"MusicHub Dashboard running at http://{HOST}:{PORT}/")
     server.serve_forever()
