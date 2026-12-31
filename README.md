@@ -62,6 +62,25 @@ cd /path/to/lxserver && npm run build
 
 > 升级 LXServer 后如源码被覆盖，重新运行一次补丁脚本即可。
 
+## 可选：Windows 后台无窗口自启（计划任务）
+
+在 Windows 10/11 下，如果通过「任务计划程序」直接运行 `powershell.exe -WindowStyle Hidden -File run_*.ps1`，登录后仍可能弹出空的命令行黑框（尤其是默认终端设为 Windows Terminal 时）。
+
+可使用仓库内置的通用静默启动器 `scripts/run_hidden.vbs`（通过 `wscript.exe` 以 `SW_HIDE` 启动，无弹窗、无闪框，并保留任务运行状态与退出码）：
+
+- **程序或脚本**：`wscript.exe`
+- **添加参数**：`//B //Nologo "C:\path\to\sync-hub\scripts\run_hidden.vbs" "C:\path\to\your\run_dashboard.ps1"`
+
+```powershell
+# 示例：通过 PowerShell 更新已有计划任务
+$action = New-ScheduledTaskAction -Execute "wscript.exe" -Argument '//B //Nologo "C:\path\to\sync-hub\scripts\run_hidden.vbs" "C:\path\to\your\run_dashboard.ps1"'
+$task = Get-ScheduledTask -TaskName "YourTaskName"
+$task.Settings.Hidden = $true
+Set-ScheduledTask -TaskName "YourTaskName" -Action $action -Settings $task.Settings
+```
+
+> `start.bat` 仍保留前台窗口，方便首次安装依赖与查看报错；如需静默常驻，请使用上述计划任务方式或 Docker。
+
 ## 常见避坑
 
 - **密码含中文报错**：LXServer 管理后台会将管理员密码写入请求头，含中文会触发 
