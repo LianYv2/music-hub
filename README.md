@@ -15,7 +15,7 @@
 - **严格跨源匹配**：网易云源按 ID 精准同步；QQ / 酷我 / 酷狗等跨源歌曲采用「歌名相似度 + 精确歌手匹配 + 时长误差 ≤10s」三重校验，宁可跳过也不误配翻唱/搬运号，内置 7 天未匹配防限流缓存。
 - **多重安全保护**：首次初始化只做并集不删歌；写入前自动备份；空歌单或单次删除超过 max(3, 25%) 自动触发熔断中止。
 - **内置 Web 控制台（127.0.0.1:9528）**：支持 **网易云二维码扫码登录**、**歌单勾选绑定向导**、**内置定时调度器**、手动预览/同步、实时日志查看与连接测试。
-- **适配器结构**：平台逻辑（platforms/）与目标播放器逻辑（	argets/）解耦，方便后续扩展其他音乐平台或播放器。
+- **适配器结构**：平台逻辑（`platforms/`）与目标播放器逻辑（`targets/`）解耦，方便后续扩展其他音乐平台或播放器。
 
 ## 架构
 
@@ -36,8 +36,7 @@
 1. 提前安装 **Python 3.11+**（勾选 Add Python to PATH）与 **Node.js 20+**。
 2. 分别部署并启动：
    - **LXServer**（[XCQ0607/lxserver](https://github.com/XCQ0607/lxserver)，默认端口 9527）
-   - **NeteaseCloudMusicApi**（在独立目录执行 
-pm init -y && npm install NeteaseCloudMusicApi@4.34.1，建议仅监听 127.0.0.1:3000）
+   - **NeteaseCloudMusicApi**（在独立目录执行 `npm init -y && npm install NeteaseCloudMusicApi@4.34.1`，建议仅监听 127.0.0.1:3000）
 3. 登录 http://127.0.0.1:9527/admin 创建一个同步用户（**管理员与用户密码请仅使用英文和数字**）。
 4. 双击本项目目录下的 **start.bat**，浏览器会自动打开 http://127.0.0.1:9528/。
 5. 在控制台完成：填入 LXServer 连接信息 → **扫码登录网易云** → **歌单绑定向导**勾选歌单并保存 → 开始自动同步。
@@ -83,10 +82,8 @@ Set-ScheduledTask -TaskName "YourTaskName" -Action $action -Settings $task.Setti
 
 ## 常见避坑
 
-- **密码含中文报错**：LXServer 管理后台会将管理员密码写入请求头，含中文会触发 
-on ISO-8859-1 错误，请务必使用纯英文与数字。
-- **自动更新覆盖歌单**：LXServer 自带的 
-etwork_list_autocheck 会用远程歌单覆盖本地列表，接管双向同步的歌单需清空 source / sourceListId（歌单向导已提供自动清除选项）。
+- **密码含中文报错**：LXServer 管理后台会将管理员密码写入请求头，含中文会触发 `non ISO-8859-1` 错误，请务必使用纯英文与数字。
+- **自动更新覆盖歌单**：LXServer 自带的 `network_list_autocheck` 会用远程歌单覆盖本地列表，接管双向同步的歌单需清空 source / sourceListId（歌单向导已提供自动清除选项）。
 - **跨源曲目安全保留**：网易云无正版版权或未通过严格校验的歌曲会保留在 LXServer 四端中，不会被删除。
 
 ## 隐私、安全与免责声明
