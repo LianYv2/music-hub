@@ -88,6 +88,7 @@ Set-ScheduledTask -TaskName "YourTaskName" -Action $action -Settings $task.Setti
 - **本地管理（`127.0.0.1:9528/sources`）**：支持启用/禁用、排序、上传/删除、SHA256 哈希查重、Token 轮换、以及合并导出 `user_api.json`（兼容 `gz_` 压缩脚本）。
 - **局域网只读分发（`0.0.0.0:9529`）**：强制 `?token=` 鉴权、无任何写接口，自动将含中文/特殊字符的文件名映射为纯 ASCII 短直链（`/raw/sXX_hash8.js`），避免安卓端 URL 导入编码异常；若存在统一转发壳源（`relay_source_path`），会硬性置顶 `#1` 并强制排除在 LXServer 解析池之外防止死循环。
 - **三榜测速与每周自动体检（`source_ranker.py`）**：按 LXServer 歌单平台占比（红心歌单权重 ×3）加权抽样，对每个源进行单源隔离拨测（`enableAutoSwitchApiSource: false` + `excludeApiSources`），分别生成 **`flac` 无损榜**、**`flac24bit` Hi-Res 榜**、**`320k` 流畅榜**，并通过音频流前导字节校验真 `fLaC` 文件头与位深（防 MP3 假冒无损）；可一键同步重排 LXServer 与 9529 列表，也支持每周后台自动体检重排。
+  - **防伪与对称采样规则**：已对齐 LXServer v2.2.2 响应字段（`type` / 顶层 `sourceId`/`sourceName` / `attempts[].status=="success"`）；新增原站域名一致性校验（`wy`/`tx`/`kw`/`kg`/`mg`），将跨平台代解析自动降为 `fallback` 兜底梯队而不封杀；启用多平台对称保底抽样防止主平台权重过高漏测其它平台；对 `tx`（QQ 音乐）样本校验官方 `real_media_mid`，拦截“同域名偷换错歌”（`wrong_mid` 每首扣 10 分）；`dead` 源 `native_pct` 显示为 `0.0%`。
 
 ~~~powershell
 # Windows 专用网络放行 9529 只读分发端口（管理员 PowerShell）
